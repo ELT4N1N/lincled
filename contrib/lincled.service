@@ -1,0 +1,11 @@
+[Unit]
+Description=Lincstation N2 LED activity monitor
+After=local-fs.target
+
+[Service]
+ExecStart=/usr/local/bin/lincled daemon
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

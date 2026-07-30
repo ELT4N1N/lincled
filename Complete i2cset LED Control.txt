@@ -1,0 +1,136 @@
+I2C LED Control Reference — Lincstation N2
+Bus 0, device address 0x26
+
+───────────────────────────────────────────────────────────────────────────────
+RGB STRIP  (registers 0x90–0x9A)
+───────────────────────────────────────────────────────────────────────────────
+
+┌──────────┬───────────────────────┬──────────────────────────────────┐
+│ Register │ Purpose               │ Values                           │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x90     │ Mode                  │ 0=solid, 1=breath, 2=loop/cycle  │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x91     │ Brightness / speed    │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x92     │ Red   (solid/breath)  │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x93     │ Green (solid/breath)  │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x94     │ Blue  (solid/breath)  │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x95     │ Red   — loop color 0  │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x96     │ Green — loop color 0  │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x97     │ Blue  — loop color 0  │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x98     │ Red   — loop color 1  │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x99     │ Green — loop color 1  │ 0–255                            │
+├──────────┼───────────────────────┼──────────────────────────────────┤
+│ 0x9A     │ Blue  — loop color 1  │ 0–255                            │
+└──────────┴───────────────────────┴──────────────────────────────────┘
+
+All RGB registers are plain read/write — current values can be read back.
+
+Examples:
+
+  # Solid white, full brightness
+  i2cset -y 0 0x26 0x90 0x00
+  i2cset -y 0 0x26 0x91 0xFF
+  i2cset -y 0 0x26 0x92 0xFF; i2cset -y 0 0x26 0x93 0xFF; i2cset -y 0 0x26 0x94 0xFF
+
+  # Breath blue, speed 128
+  i2cset -y 0 0x26 0x90 0x01
+  i2cset -y 0 0x26 0x91 0x80
+  i2cset -y 0 0x26 0x92 0x00; i2cset -y 0 0x26 0x93 0x00; i2cset -y 0 0x26 0x94 0xFF
+
+  # Loop red→blue, speed 64
+  i2cset -y 0 0x26 0x90 0x02
+  i2cset -y 0 0x26 0x91 0x40
+  i2cset -y 0 0x26 0x95 0xFF; i2cset -y 0 0x26 0x96 0x00; i2cset -y 0 0x26 0x97 0x00
+  i2cset -y 0 0x26 0x98 0x00; i2cset -y 0 0x26 0x99 0x00; i2cset -y 0 0x26 0x9A 0xFF
+
+  # Off (mode=solid + brightness=0; color registers don't matter)
+  i2cset -y 0 0x26 0x90 0x00
+  i2cset -y 0 0x26 0x91 0x00
+
+───────────────────────────────────────────────────────────────────────────────
+STATUS LEDs  (registers 0xA0/0xB0, 0xA1/0xB1, 0x50–0x5F)
+───────────────────────────────────────────────────────────────────────────────
+
+Each LED has a white channel (normal state) and a yellow channel (warning state).
+LEDs are controlled via two register pairs per bank:
+
+  0xA0 / 0xA1 — bit-SET   registers: writing a bitmask turns ON  those bits
+  0xB0 / 0xB1 — bit-CLEAR registers: writing a bitmask turns OFF those bits
+
+These registers are write-only; reads do not reflect the current LED state.
+
+Before turning an LED on, write 0x00 to its mode register(s). The Go firmware
+exclusively writes 0x00 (solid) to these registers — no blink or other mode
+values are used. The hardware controller may support additional mode values
+(analogous to the RGB strip's 0x90 mode field) but none are confirmed by
+reverse analysis of the firmware binary.
+
+Bank 0 — HDD, power, network  (set: 0xA0, clear: 0xB0)
+
+┌─────────┬────────────┬─────────────┬────────────┬────────────┐
+│ Device  │ White mask │ Yellow mask │ Mode reg W │ Mode reg Y │
+├─────────┼────────────┼─────────────┼────────────┼────────────┤
+│ power   │ 0x01       │ 0x02        │ 0x50       │ 0x51       │
+├─────────┼────────────┼─────────────┼────────────┼────────────┤
+│ hdd1    │ 0x04       │ 0x08        │ 0x52       │ 0x53       │
+├─────────┼────────────┼─────────────┼────────────┼────────────┤
+│ hdd0    │ 0x10       │ 0x20        │ 0x54       │ 0x55       │
+├─────────┼────────────┼─────────────┼────────────┼────────────┤
+│ network │ 0x40       │ 0x80        │ 0x56       │ 0x57       │
+└─────────┴────────────┴─────────────┴────────────┴────────────┘
+
+Bank 1 — NVMe  (set: 0xA1, clear: 0xB1)
+
+┌────────┬────────────┬─────────────┬────────────┬────────────┐
+│ Device │ White mask │ Yellow mask │ Mode reg W │ Mode reg Y │
+├────────┼────────────┼─────────────┼────────────┼────────────┤
+│ nvme0  │ 0x01       │ 0x02        │ 0x58       │ 0x59       │
+├────────┼────────────┼─────────────┼────────────┼────────────┤
+│ nvme1  │ 0x04       │ 0x08        │ 0x5A       │ 0x5B       │
+├────────┼────────────┼─────────────┼────────────┼────────────┤
+│ nvme2  │ 0x10       │ 0x20        │ 0x5C       │ 0x5D       │
+├────────┼────────────┼─────────────┼────────────┼────────────┤
+│ nvme3  │ 0x40       │ 0x80        │ 0x5E       │ 0x5F       │
+└────────┴────────────┴─────────────┴────────────┴────────────┘
+
+Examples:
+
+  # power — white on (normal)
+  i2cset -y 0 0x26 0x50 0x00; i2cset -y 0 0x26 0x51 0x00     # solid mode
+  i2cset -y 0 0x26 0xA0 0x01                                 # set white
+  i2cset -y 0 0x26 0xB0 0x02                                 # clear yellow
+
+  # power — yellow on (warning)
+  i2cset -y 0 0x26 0x50 0x00; i2cset -y 0 0x26 0x51 0x00
+  i2cset -y 0 0x26 0xB0 0x01                                 # clear white
+  i2cset -y 0 0x26 0xA0 0x02                                 # set yellow
+
+  # power — off
+  i2cset -y 0 0x26 0xB0 0x01; i2cset -y 0 0x26 0xB0 0x02
+
+  # nvme0 — white on
+  i2cset -y 0 0x26 0x58 0x00; i2cset -y 0 0x26 0x59 0x00
+  i2cset -y 0 0x26 0xA1 0x01; i2cset -y 0 0x26 0xB1 0x02
+
+  # nvme0 — off
+  i2cset -y 0 0x26 0xB1 0x01; i2cset -y 0 0x26 0xB1 0x02
+
+  # hdd0 — white on
+  i2cset -y 0 0x26 0x54 0x00; i2cset -y 0 0x26 0x55 0x00
+  i2cset -y 0 0x26 0xA0 0x10; i2cset -y 0 0x26 0xB0 0x20
+
+  # network — yellow on (warning)
+  i2cset -y 0 0x26 0x56 0x00; i2cset -y 0 0x26 0x57 0x00
+  i2cset -y 0 0x26 0xB0 0x40; i2cset -y 0 0x26 0xA0 0x80
+
+  # all LEDs off (both banks)
+  i2cset -y 0 0x26 0xB0 0xFF
+  i2cset -y 0 0x26 0xB1 0xFF

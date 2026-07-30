@@ -1,0 +1,11 @@
+[package]
+name = "lincled"
+version = "0.1.0"
+edition = "2024"
+description = "Lincstation N2 LED controller"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+i2cdev = "0.6"
+ctrlc = "3"
